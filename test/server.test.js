@@ -1,6 +1,17 @@
 const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("http");
+const os = require("os");
+const path = require("path");
+
+process.env.MSF_ENV_PATH = path.join(os.tmpdir(), `msf-server-missing-env-${process.pid}`);
+process.env.PORT = "18787";
+delete process.env.MSF_API_KEY;
+delete process.env.MSF_CLIENT_ID;
+delete process.env.MSF_CLIENT_SECRET;
+delete process.env.MSF_REDIRECT_URI;
+delete process.env.MSF_DATA_MODE;
+
 const { createAppServer } = require("../server/index");
 const { getLogoutCsrfToken } = require("../server/auth");
 const { getConfig } = require("../server/env");
@@ -12,7 +23,7 @@ function listen(server, port, host) {
   });
 }
 
-describe("local server without credentials", () => {
+describe("local server in default fake-data mode", () => {
   let ipv4;
   let ipv6;
   let port;
@@ -81,23 +92,59 @@ describe("local server without credentials", () => {
     assert.match(response.headers.get("content-security-policy") || "", /default-src 'self'/);
   });
 
-  it("fails safely when credentials are missing", async () => {
+  it("defaults to fake data when credentials are missing", async () => {
     const session = await request("/api/session");
     assert.equal(session.response.status, 200);
-    assert.equal(session.json.configured, false);
-    assert.equal(session.json.signedIn, false);
+    assert.equal(session.json.configured, true);
+    assert.equal(session.json.signedIn, true);
+    assert.equal(session.json.fakeData, true);
+    assert.equal(session.json.dataMode, "fake");
     assert.equal(typeof session.json.csrfToken, "string");
     assert.equal("access_token" in session.json, false);
     assert.equal("refresh_token" in session.json, false);
 
     const roster = await request("/api/roster");
-    assert.equal(roster.response.status, 400);
-    assert.equal(roster.json.ok, false);
-    assert.match(roster.json.error, /Not configured/);
+    assert.equal(roster.response.status, 200);
+    assert.equal(roster.json.ok, true);
+    assert.equal(roster.json.source, "fake-data");
+    assert.equal(roster.json.characters.some((character) => character.name === "Workshop Dummy Alpha"), true);
+
+    const teams = await request("/api/teams?trait=Cosmic");
+    assert.equal(teams.response.status, 200);
+    assert.equal(teams.json.ok, true);
+    assert.equal(teams.json.squads[0].members.length, 5);
+
+    const upgrades = await request("/api/upgrades?trait=Cosmic");
+    assert.equal(upgrades.response.status, 200);
+    assert.equal(upgrades.json.ok, true);
+    assert.equal(Array.isArray(upgrades.json.spends), true);
 
     const login = await request("/auth/login");
     assert.equal(login.response.status, 302);
-    assert.match(login.response.headers.get("location") || "", /error=/);
+    assert.match(login.response.headers.get("location") || "", /Fake-data/);
+  });
+
+  it("fails live mode safely when credentials are missing", async () => {
+    process.env.MSF_DATA_MODE = "live";
+    try {
+      const session = await request("/api/session");
+      assert.equal(session.response.status, 200);
+      assert.equal(session.json.configured, false);
+      assert.equal(session.json.signedIn, false);
+      assert.equal(session.json.fakeData, false);
+      assert.match(session.json.error, /Live mode needs Scopely credentials/);
+
+      const roster = await request("/api/roster");
+      assert.equal(roster.response.status, 400);
+      assert.equal(roster.json.ok, false);
+      assert.match(roster.json.error, /Live mode needs Scopely credentials/);
+
+      const login = await request("/auth/login");
+      assert.equal(login.response.status, 302);
+      assert.match(login.response.headers.get("location") || "", /error=/);
+    } finally {
+      delete process.env.MSF_DATA_MODE;
+    }
   });
 
   it("does not echo OAuth error_description", async () => {
@@ -123,7 +170,8 @@ describe("local server without credentials", () => {
       headers: { "x-csrf-token": getLogoutCsrfToken() },
     });
     assert.equal(response.status, 200);
-    assert.equal(json.signedIn, false);
+    assert.equal(json.signedIn, true);
+    assert.equal(json.fakeData, true);
   });
 
   it("rejects a non-local Host header", async () => {

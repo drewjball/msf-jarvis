@@ -1,5 +1,7 @@
 const { getRoster } = require("./roster");
 const { msfFetch } = require("./auth");
+const { getConfig } = require("./env");
+const { getFakeKit } = require("./fake-data");
 
 const PAGE_DELAY_MS = 200;
 const SQUAD_SIZE = 5;
@@ -74,6 +76,7 @@ function kitSummary(kit) {
 }
 
 async function fetchKit(characterId) {
+  if (getConfig().fakeData) return getFakeKit(characterId);
   const response = await msfFetch(`/game/v1/characters/${encodeURIComponent(characterId)}`, {
     tokenType: "client",
     query: { abilityKits: "noLevels" },

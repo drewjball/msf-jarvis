@@ -31,6 +31,7 @@ const analyseUpgradesButton = document.getElementById("analyse-upgrades");
 const upgradesStatus = document.getElementById("upgrades-status");
 const upgradesResults = document.getElementById("upgrades-results");
 const readoutEl = document.getElementById("system-readout");
+const fakeDataBanner = document.getElementById("fake-data-banner");
 
 let roster = [];
 let activeView = "roster";
@@ -318,6 +319,7 @@ function renderRoster() {
 function renderSession(session) {
   const params = new URLSearchParams(window.location.search);
   const queryError = params.get("error");
+  if (fakeDataBanner) fakeDataBanner.hidden = !session.fakeData;
 
   if (!session.configured) {
     stateEl.textContent = "Systems unconfigured";
@@ -356,11 +358,15 @@ function renderSession(session) {
   }
 
   if (session.signedIn) {
-    stateEl.textContent = "Link established";
-    setReadout("Welcome back, Sir. Roster, teams, and upgrades are at your disposal.");
+    stateEl.textContent = session.fakeData ? "Fake-data mode" : "Link established";
+    setReadout(
+      session.fakeData
+        ? "Fake-data mode is active, Sir. Roster, teams, and upgrades are using workshop fixtures."
+        : "Welcome back, Sir. Roster, teams, and upgrades are at your disposal."
+    );
     connectButton.hidden = true;
     syncButton.hidden = false;
-    disconnectButton.hidden = false;
+    disconnectButton.hidden = Boolean(session.fakeData);
     setError(queryError);
     return;
   }

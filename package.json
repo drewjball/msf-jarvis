@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "Local Marvel Strike Force companion for Drew's roster",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test test/*.test.js"

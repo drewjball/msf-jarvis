@@ -288,7 +288,7 @@ function createAppServer() {
         try {
           redirect(res, startLogin());
         } catch (error) {
-          if (error.code === "NOT_CONFIGURED") {
+          if (error.code === "NOT_CONFIGURED" || error.code === "FAKE_DATA") {
             redirect(res, `/?error=${encodeURIComponent(error.message)}`);
             return;
           }
@@ -362,7 +362,9 @@ function startServers() {
     });
   }
 
-  if (!config.configured) {
+  if (config.fakeData) {
+    console.log("Fake-data mode is active. Live Scopely credentials are not required.");
+  } else if (!config.configured) {
     console.log(config.configError || "Not configured: .env is missing or incomplete");
   }
   console.log(`OAuth redirect URI: ${config.redirectUri}`);

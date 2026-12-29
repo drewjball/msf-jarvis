@@ -4,6 +4,13 @@ const { DATA_DIR, writeSecretJson } = require("./tokens");
 const { getRoster, fetchAllPages } = require("./roster");
 const { buildTeams } = require("./teams");
 const { msfFetch } = require("./auth");
+const { getConfig } = require("./env");
+const {
+  getFakeInventory,
+  getFakeUpgradeData,
+  getFakeGearSlots,
+  getFakeGearPieces,
+} = require("./fake-data");
 
 const INVENTORY_CACHE = path.join(DATA_DIR, "inventory-cache.json");
 const UPGRADE_CACHE = path.join(DATA_DIR, "upgrade-cache.json");
@@ -71,6 +78,7 @@ function assessCosts(costs, inventory, inventoryAvailable) {
 }
 
 async function getInventory({ refresh = false } = {}) {
+  if (getConfig().fakeData) return getFakeInventory();
   if (!refresh) {
     const cached = readCache(INVENTORY_CACHE);
     if (cached && Array.isArray(cached.items)) return { ...cached, fromCache: true };
@@ -91,6 +99,7 @@ async function getInventory({ refresh = false } = {}) {
 }
 
 async function getUpgradeData({ refresh = false } = {}) {
+  if (getConfig().fakeData) return getFakeUpgradeData();
   if (!refresh) {
     const cached = readCache(UPGRADE_CACHE);
     if (cached && cached.data) return { ...cached, fromCache: true };
@@ -122,6 +131,7 @@ async function getUpgradeData({ refresh = false } = {}) {
 }
 
 async function gearSlotsFor(characterIds) {
+  if (getConfig().fakeData) return getFakeGearSlots(characterIds);
   const wanted = new Set(characterIds);
   const found = new Map();
   const result = await fetchAllPages("/player/v1/roster", {
@@ -138,6 +148,7 @@ async function gearSlotsFor(characterIds) {
 }
 
 async function nextGearPieces(characterId, nextTier) {
+  if (getConfig().fakeData) return getFakeGearPieces(characterId);
   const response = await msfFetch(`/game/v1/characters/${encodeURIComponent(characterId)}`, {
     tokenType: "client",
     query: { gearTiers: "full", itemFormat: "object", pieceInfo: "full" },

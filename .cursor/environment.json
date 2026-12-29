@@ -1,0 +1,17 @@
+{
+  "name": "msf-jarvis",
+  "install": "node -e \"const major = Number(process.versions.node.split('.')[0]); if (major < 18) { console.error('Node 18 or newer is required'); process.exit(1); }\" && npm test",
+  "terminals": [
+    {
+      "name": "MSF companion",
+      "command": "npm start",
+      "description": "Serves the companion on port 8787. Fake-data mode is the default when Scopely credentials are missing."
+    }
+  ],
+  "ports": [
+    {
+      "name": "companion",
+      "port": 8787
+    }
+  ]
+}

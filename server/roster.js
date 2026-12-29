@@ -2,6 +2,8 @@ const fs = require("fs");
 const path = require("path");
 const { DATA_DIR, writeSecretJson } = require("./tokens");
 const { msfFetch } = require("./auth");
+const { getConfig } = require("./env");
+const { getFakeRoster } = require("./fake-data");
 
 const CACHE_PATH = path.join(DATA_DIR, "roster-cache.json");
 const PAGE_DELAY_MS = 250;
@@ -282,6 +284,9 @@ async function fetchLiveRoster() {
 }
 
 async function getRoster({ refresh = false } = {}) {
+  if (getConfig().fakeData) {
+    return getFakeRoster();
+  }
   if (!refresh) {
     const cached = readCache();
     if (cached && Array.isArray(cached.characters)) {

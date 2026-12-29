@@ -11,7 +11,9 @@ const REQUIRED_KEYS = [
   "MSF_REDIRECT_URI",
 ];
 
+const OPTIONAL_KEYS = ["PORT", "MSF_DATA_MODE"];
 const REGISTERED_REDIRECT_URI = "http://localhost:8787/auth/callback";
+const DATA_MODES = new Set(["auto", "fake", "live"]);
 
 function isAllowedRedirectUri(uri) {
   return uri === REGISTERED_REDIRECT_URI;
@@ -37,25 +39,71 @@ function parseEnvFile(contents) {
   return values;
 }
 
-function loadEnv() {
-  if (!fs.existsSync(ENV_PATH)) {
-    return {
-      configured: false,
-      missingFile: true,
-      missingKeys: REQUIRED_KEYS.slice(),
-      redirectUriInvalid: false,
-      values: {},
-    };
-  }
+function envFilePath() {
+  return process.env.MSF_ENV_PATH || ENV_PATH;
+}
 
-  const values = parseEnvFile(fs.readFileSync(ENV_PATH, "utf8"));
+function readProcessValue(key) {
+  const value = process.env[key];
+  if (value == null || value === "") return undefined;
+  return value;
+}
+
+function mergeEnvValues(fileValues) {
+  const values = { ...fileValues };
+  for (const key of [...REQUIRED_KEYS, ...OPTIONAL_KEYS]) {
+    const fromProcess = readProcessValue(key);
+    if (fromProcess !== undefined) values[key] = fromProcess;
+  }
+  return values;
+}
+
+function requestedDataMode(values) {
+  const raw = String(values.MSF_DATA_MODE || "auto")
+    .trim()
+    .toLowerCase();
+  return DATA_MODES.has(raw) ? raw : "auto";
+}
+
+function liveConfigError({ missingFile, missingKeys, redirectUriInvalid }) {
+  if (redirectUriInvalid) {
+    return `Live mode needs MSF_REDIRECT_URI set to ${REGISTERED_REDIRECT_URI}. Copy .env.example to .env on this computer, or add that name in the Cursor Cloud Agents dashboard under Secrets.`;
+  }
+  if (missingFile && missingKeys.length === REQUIRED_KEYS.length) {
+    return "Live mode needs Scopely credentials. Copy .env.example to .env on this computer, or add MSF_API_KEY, MSF_CLIENT_ID, MSF_CLIENT_SECRET, and MSF_REDIRECT_URI in the Cursor Cloud Agents dashboard under Secrets. Fake-data mode runs automatically when those secrets are absent.";
+  }
+  if (missingKeys.length) {
+    return `Live mode is missing ${missingKeys.join(", ")}. Add the missing names to .env or to the Cursor Cloud Agents Secrets tab. Never commit secret values.`;
+  }
+  return null;
+}
+
+function loadEnv() {
+  const filePath = envFilePath();
+  const missingFile = !fs.existsSync(filePath);
+  const fileValues = missingFile ? {} : parseEnvFile(fs.readFileSync(filePath, "utf8"));
+  const values = mergeEnvValues(fileValues);
   const missingKeys = REQUIRED_KEYS.filter((key) => !values[key]);
   const redirectUriInvalid = Boolean(values.MSF_REDIRECT_URI) && !isAllowedRedirectUri(values.MSF_REDIRECT_URI);
+  const liveConfigured = missingKeys.length === 0 && !redirectUriInvalid;
+  const requestedMode = requestedDataMode(values);
+  const dataMode = requestedMode === "auto" ? (liveConfigured ? "live" : "fake") : requestedMode;
+  const fakeData = dataMode === "fake";
+  const configured = fakeData || liveConfigured;
+  const configError = configured
+    ? null
+    : liveConfigError({ missingFile, missingKeys, redirectUriInvalid });
+
   return {
-    configured: missingKeys.length === 0 && !redirectUriInvalid,
-    missingFile: false,
+    configured,
+    liveConfigured,
+    fakeData,
+    dataMode,
+    requestedMode,
+    missingFile,
     missingKeys,
     redirectUriInvalid,
+    configError,
     values,
   };
 }
@@ -70,13 +118,6 @@ function getConfig() {
     clientSecret: env.values.MSF_CLIENT_SECRET || "",
     redirectUri: env.values.MSF_REDIRECT_URI || REGISTERED_REDIRECT_URI,
     redirectUriInvalid: Boolean(env.redirectUriInvalid),
-    configError: env.missingFile
-      ? "Not configured: .env is missing"
-      : env.redirectUriInvalid
-        ? `Not configured: MSF_REDIRECT_URI must be ${REGISTERED_REDIRECT_URI}`
-        : env.missingKeys.length
-          ? `Not configured: missing ${env.missingKeys.join(", ")}`
-          : null,
     port,
     apiBase: "https://api.marvelstrikeforce.com",
     authUrl: "https://hydra-public.prod.m3.scopelypv.com/oauth2/auth",

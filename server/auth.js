@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { getConfig } = require("./env");
+const { fakeMsfFetch } = require("./fake-data");
 const {
   readTokens,
   writeTokens,
@@ -99,9 +100,23 @@ function isValidLogoutCsrf(candidate) {
 
 function getSession() {
   const config = getConfig();
+  if (config.fakeData) {
+    return {
+      configured: true,
+      signedIn: true,
+      scopes: ["fake-data"],
+      revoked: false,
+      missingFile: config.missingFile,
+      missingKeys: config.missingKeys,
+      error: null,
+      csrfToken: logoutCsrfToken,
+      dataMode: "fake",
+      fakeData: true,
+    };
+  }
   const tokens = readTokens();
   const state = readSessionState();
-  const signedIn = Boolean(tokens && tokens.access_token && !state.revoked);
+  const signedIn = Boolean(config.configured && tokens && tokens.access_token && !state.revoked);
   return {
     configured: config.configured,
     signedIn,
@@ -111,11 +126,18 @@ function getSession() {
     missingKeys: config.missingKeys,
     error: config.configured ? state.lastError : config.configError,
     csrfToken: logoutCsrfToken,
+    dataMode: config.dataMode,
+    fakeData: false,
   };
 }
 
 function startLogin() {
   const config = getConfig();
+  if (config.fakeData) {
+    const error = new Error("Fake-data mode is active. Live Scopely sign-in is not used.");
+    error.code = "FAKE_DATA";
+    throw error;
+  }
   if (!config.configured) {
     const error = new Error(config.configError || "Not configured: .env is missing or incomplete");
     error.code = "NOT_CONFIGURED";
@@ -161,8 +183,13 @@ async function postForm(url, body, headers = {}) {
 
 async function exchangeCode({ code, state }) {
   const config = getConfig();
+  if (config.fakeData) {
+    const error = new Error("Fake-data mode is active. Live Scopely sign-in is not used.");
+    error.code = "FAKE_DATA";
+    throw error;
+  }
   if (!config.configured) {
-    const error = new Error("Not configured: .env is missing or incomplete");
+    const error = new Error(config.configError || "Not configured: .env is missing or incomplete");
     error.code = "NOT_CONFIGURED";
     throw error;
   }
@@ -200,6 +227,7 @@ async function exchangeCode({ code, state }) {
 }
 
 function logout() {
+  if (getConfig().fakeData) return;
   clearTokens();
   clearRevoked();
   clientCredentialsCache = null;
@@ -343,8 +371,11 @@ async function getPlayerAccessToken() {
 
 async function msfFetch(pathname, { method = "GET", tokenType = "player", query } = {}) {
   const config = getConfig();
+  if (config.fakeData) {
+    return fakeMsfFetch(pathname, { method, tokenType, query });
+  }
   if (!config.configured) {
-    const error = new Error("Not configured: .env is missing or incomplete");
+    const error = new Error(config.configError || "Not configured: .env is missing or incomplete");
     error.code = "NOT_CONFIGURED";
     throw error;
   }
