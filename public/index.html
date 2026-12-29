@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>J.A.R.V.I.S. // MSF Companion</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="hud-grid" aria-hidden="true"></div>
+    <main class="shell">
+      <header class="top">
+        <div>
+          <p class="eyebrow">Stark Industries · Local Workshop</p>
+          <h1>J.A.R.V.I.S.</h1>
+          <p class="subtitle">Marvel Strike Force companion interface</p>
+          <p id="connection-state" class="status">Initialising systems…</p>
+          <p id="sync-time" class="muted">Roster telemetry offline</p>
+        </div>
+        <div class="actions">
+          <button id="connect-button" type="button">Connect</button>
+          <button id="sync-button" type="button" hidden>Sync roster</button>
+          <button id="disconnect-button" type="button" hidden>Disconnect</button>
+        </div>
+      </header>
+
+      <p id="system-readout" class="readout">Standing by, Sir.</p>
+      <p id="error-text" class="error" hidden></p>
+      <p id="loading-text" class="muted" hidden>Retrieving roster telemetry…</p>
+      <p class="note">Use Connect here. The Marvel Strike Force website Login button returns to Scopely’s own login-oauth page, not this app.</p>
+
+      <nav id="view-tabs" class="tabs" hidden>
+        <button id="tab-roster" type="button" class="tab active">Roster</button>
+        <button id="tab-teams" type="button" class="tab">Teams</button>
+        <button id="tab-upgrades" type="button" class="tab">Upgrades</button>
+      </nav>
+
+      <section id="roster-panel" class="panel" hidden>
+        <div class="filters">
+          <label>
+            Name
+            <input id="filter-name" type="search" placeholder="Search name" />
+          </label>
+          <label>
+            Trait
+            <select id="filter-trait">
+              <option value="">All traits</option>
+            </select>
+          </label>
+          <label>
+            Min gear
+            <input id="filter-gear" type="number" min="1" max="20" placeholder="Any" />
+          </label>
+          <label>
+            Min power
+            <input id="filter-power" type="number" min="0" placeholder="Any" />
+          </label>
+          <label>
+            Sort
+            <select id="sort-by">
+              <option value="power">Power</option>
+              <option value="name">Name</option>
+              <option value="level">Level</option>
+              <option value="gear">Gear</option>
+            </select>
+          </label>
+        </div>
+        <p id="roster-summary" class="muted"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Power</th>
+                <th>Level</th>
+                <th>Stars</th>
+                <th>Red / diamonds</th>
+                <th>Gear</th>
+                <th>Abilities</th>
+                <th>Iso-8</th>
+              </tr>
+            </thead>
+            <tbody id="roster-body"></tbody>
+          </table>
+        </div>
+        <p id="empty-text" class="muted" hidden>No characters match the current filters.</p>
+      </section>
+
+      <section id="teams-panel" class="panel" hidden>
+        <div class="filters">
+          <label>
+            Trait
+            <select id="team-trait">
+              <option value="">Choose a trait</option>
+            </select>
+          </label>
+          <label>
+            Or type a trait or tag
+            <input id="team-trait-text" type="search" placeholder="e.g. Cosmic or Fantastic Four" />
+          </label>
+          <button id="analyse-teams" type="button">Analyse teams</button>
+        </div>
+        <p id="teams-status" class="muted">Choose a trait to build squads from owned characters.</p>
+        <div id="teams-results"></div>
+      </section>
+
+      <section id="upgrades-panel" class="panel" hidden>
+        <div class="filters">
+          <label>
+            Trait
+            <select id="upgrade-trait">
+              <option value="">Choose a trait</option>
+            </select>
+          </label>
+          <label>
+            Or type a trait or tag
+            <input id="upgrade-trait-text" type="search" placeholder="e.g. Cosmic or Fantastic Four" />
+          </label>
+          <button id="analyse-upgrades" type="button">Rank upgrades</button>
+        </div>
+        <p id="upgrades-status" class="muted">Choose a trait to rank the next spends for that recommended team.</p>
+        <div id="upgrades-results"></div>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

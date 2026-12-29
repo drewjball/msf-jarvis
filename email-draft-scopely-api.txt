@@ -1,0 +1,26 @@
+To: msf-api@scopely.com
+Subject: Request for OAuth client credentials for a local Marvel Strike Force companion tool
+
+Hello,
+
+My name is Drew. I am a Marvel Strike Force player building a personal companion tool that runs locally on my machine at localhost. The tool is for my own use and is intended to read my roster through the official API.
+
+I would like to request OAuth client credentials (client ID and client secret) for a local development application.
+
+Redirect URI:
+http://localhost:8787/auth/callback
+
+Requested scopes:
+openid
+offline
+m3p.f.pr.pro
+m3p.f.pr.ros
+m3p.f.pr.inv
+
+The official beta spec directs developers to https://www.marvelstrikeforce.com/developer to obtain OAuth client credentials. After signing in there, I only see a login confirmation and no self-service form to register an application or set a redirect URI.
+
+Could you also advise how to obtain the shared API key referenced in the beta spec for the x-api-key header?
+
+Thank you for your help.
+
+Drew
