@@ -11,6 +11,12 @@ const REQUIRED_KEYS = [
   "MSF_REDIRECT_URI",
 ];
 
+const REGISTERED_REDIRECT_URI = "http://localhost:8787/auth/callback";
+
+function isAllowedRedirectUri(uri) {
+  return uri === REGISTERED_REDIRECT_URI;
+}
+
 function parseEnvFile(contents) {
   const values = {};
   for (const rawLine of contents.split(/\r?\n/)) {
@@ -37,16 +43,19 @@ function loadEnv() {
       configured: false,
       missingFile: true,
       missingKeys: REQUIRED_KEYS.slice(),
+      redirectUriInvalid: false,
       values: {},
     };
   }
 
   const values = parseEnvFile(fs.readFileSync(ENV_PATH, "utf8"));
   const missingKeys = REQUIRED_KEYS.filter((key) => !values[key]);
+  const redirectUriInvalid = Boolean(values.MSF_REDIRECT_URI) && !isAllowedRedirectUri(values.MSF_REDIRECT_URI);
   return {
-    configured: missingKeys.length === 0,
+    configured: missingKeys.length === 0 && !redirectUriInvalid,
     missingFile: false,
     missingKeys,
+    redirectUriInvalid,
     values,
   };
 }
@@ -59,8 +68,15 @@ function getConfig() {
     apiKey: env.values.MSF_API_KEY || "",
     clientId: env.values.MSF_CLIENT_ID || "",
     clientSecret: env.values.MSF_CLIENT_SECRET || "",
-    redirectUri:
-      env.values.MSF_REDIRECT_URI || "http://localhost:8787/auth/callback",
+    redirectUri: env.values.MSF_REDIRECT_URI || REGISTERED_REDIRECT_URI,
+    redirectUriInvalid: Boolean(env.redirectUriInvalid),
+    configError: env.missingFile
+      ? "Not configured: .env is missing"
+      : env.redirectUriInvalid
+        ? `Not configured: MSF_REDIRECT_URI must be ${REGISTERED_REDIRECT_URI}`
+        : env.missingKeys.length
+          ? `Not configured: missing ${env.missingKeys.join(", ")}`
+          : null,
     port,
     apiBase: "https://api.marvelstrikeforce.com",
     authUrl: "https://hydra-public.prod.m3.scopelypv.com/oauth2/auth",
@@ -74,6 +90,8 @@ module.exports = {
   ROOT,
   ENV_PATH,
   REQUIRED_KEYS,
+  REGISTERED_REDIRECT_URI,
+  isAllowedRedirectUri,
   loadEnv,
   getConfig,
 };

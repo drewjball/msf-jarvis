@@ -4,6 +4,7 @@
   "private": true,
   "description": "Local Marvel Strike Force companion for Drew's roster",
   "scripts": {
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
   }
 }

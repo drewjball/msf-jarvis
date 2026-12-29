@@ -34,6 +34,7 @@ const readoutEl = document.getElementById("system-readout");
 
 let roster = [];
 let activeView = "roster";
+let csrfToken = "";
 
 function setReadout(message) {
   if (readoutEl) readoutEl.textContent = message;
@@ -81,10 +82,11 @@ function isoMatrixLabel(iso8) {
   if (iso8.matrixLabel) return iso8.matrixLabel;
   const tiers = { green: "T1", blue: "T2", purple: "T3", orange: "T4" };
   const matrix = iso8.matrix || (iso8.classId || iso8.pips ? "green" : null);
-  if (matrix === "orange" && (iso8.matrixLevel == null || iso8.matrixLevel === 0)) return "T3 Level 5";
+  // Orange with no T4 crystals is completed T3. Official orange starts at Level 1.
+  if (matrix === "orange" && iso8.matrixLevel === 0) return "T3 Level 5";
   const tier = matrix ? tiers[matrix] || matrix : null;
   if (!tier) return null;
-  if (iso8.matrixLevel == null) return `${tier} Level 0`;
+  if (iso8.matrixLevel == null) return tier;
   return `${tier} Level ${iso8.matrixLevel}`;
 }
 
@@ -330,6 +332,7 @@ function renderSession(session) {
     upgradesPanel.hidden = true;
     setError(
       queryError ||
+        session.error ||
         (session.missingFile
           ? "Not configured: .env is missing. Copy .env.example to .env and add your Scopely credentials."
           : `Not configured: missing ${session.missingKeys.join(", ")}`)
@@ -378,6 +381,7 @@ function renderSession(session) {
 async function loadSession() {
   const response = await fetch("/api/session");
   const session = await response.json();
+  csrfToken = session.csrfToken || "";
   renderSession(session);
   return session;
 }
@@ -427,7 +431,10 @@ connectButton.addEventListener("click", () => {
 });
 
 disconnectButton.addEventListener("click", async () => {
-  await fetch("/auth/logout", { method: "POST" });
+  await fetch("/auth/logout", {
+    method: "POST",
+    headers: { "x-csrf-token": csrfToken },
+  });
   window.location.href = "/";
 });
 

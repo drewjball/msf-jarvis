@@ -11,6 +11,9 @@ const {
 
 const pendingLogins = new Map();
 const REFRESH_GATE_MS = 20_000;
+const PENDING_LOGIN_TTL_MS = 10 * 60 * 1000;
+const MAX_PENDING_LOGINS = 20;
+const logoutCsrfToken = base64Url(crypto.randomBytes(32));
 
 let clientCredentialsCache = null;
 let refreshInFlight = null;
@@ -44,6 +47,56 @@ function parseScopes(scopeValue) {
     .filter(Boolean);
 }
 
+function prunePendingLogins(now = Date.now()) {
+  for (const [state, pending] of pendingLogins.entries()) {
+    if (!pending || now - pending.createdAt > PENDING_LOGIN_TTL_MS) {
+      pendingLogins.delete(state);
+    }
+  }
+}
+
+function boundPendingLogins() {
+  prunePendingLogins();
+  while (pendingLogins.size >= MAX_PENDING_LOGINS) {
+    let oldestState = null;
+    let oldestAt = Infinity;
+    for (const [state, pending] of pendingLogins.entries()) {
+      if (pending.createdAt < oldestAt) {
+        oldestAt = pending.createdAt;
+        oldestState = state;
+      }
+    }
+    if (oldestState == null) break;
+    pendingLogins.delete(oldestState);
+  }
+}
+
+function rememberPendingLogin(state, verifier, createdAt = Date.now()) {
+  boundPendingLogins();
+  pendingLogins.set(state, { verifier, createdAt });
+}
+
+function consumePendingLogin(state, now = Date.now()) {
+  prunePendingLogins(now);
+  const pending = pendingLogins.get(state);
+  pendingLogins.delete(state);
+  if (!pending) return null;
+  if (now - pending.createdAt > PENDING_LOGIN_TTL_MS) return null;
+  return pending;
+}
+
+function getLogoutCsrfToken() {
+  return logoutCsrfToken;
+}
+
+function isValidLogoutCsrf(candidate) {
+  if (typeof candidate !== "string" || !candidate) return false;
+  const left = Buffer.from(candidate);
+  const right = Buffer.from(logoutCsrfToken);
+  if (left.length !== right.length) return false;
+  return crypto.timingSafeEqual(left, right);
+}
+
 function getSession() {
   const config = getConfig();
   const tokens = readTokens();
@@ -56,27 +109,22 @@ function getSession() {
     revoked: Boolean(state.revoked),
     missingFile: config.missingFile,
     missingKeys: config.missingKeys,
-    error: state.lastError,
+    error: config.configured ? state.lastError : config.configError,
+    csrfToken: logoutCsrfToken,
   };
 }
 
 function startLogin() {
   const config = getConfig();
   if (!config.configured) {
-    const reason = config.missingFile
-      ? "Not configured: .env is missing"
-      : `Not configured: missing ${config.missingKeys.join(", ")}`;
-    const error = new Error(reason);
+    const error = new Error(config.configError || "Not configured: .env is missing or incomplete");
     error.code = "NOT_CONFIGURED";
     throw error;
   }
 
   const state = base64Url(crypto.randomBytes(16));
   const { verifier, challenge } = createPkcePair();
-  pendingLogins.set(state, {
-    verifier,
-    createdAt: Date.now(),
-  });
+  rememberPendingLogin(state, verifier);
 
   const url = new URL(config.authUrl);
   url.searchParams.set("response_type", "code");
@@ -119,8 +167,7 @@ async function exchangeCode({ code, state }) {
     throw error;
   }
 
-  const pending = pendingLogins.get(state);
-  pendingLogins.delete(state);
+  const pending = consumePendingLogin(state);
   if (!pending) {
     const error = new Error("Login state was missing or expired. Start Connect again.");
     error.code = "BAD_STATE";
@@ -142,10 +189,7 @@ async function exchangeCode({ code, state }) {
   );
 
   if (!response.ok || !json || !json.access_token) {
-    const error = new Error(
-      (json && (json.error_description || json.error || json.gatewayError)) ||
-        "Token exchange failed"
-    );
+    const error = new Error("Sign-in failed. Start Connect again.");
     error.code = "TOKEN_EXCHANGE_FAILED";
     error.status = response.status;
     throw error;
@@ -188,10 +232,7 @@ async function getClientCredentialsToken() {
   );
 
   if (!response.ok || !json || !json.access_token) {
-    const error = new Error(
-      (json && (json.error_description || json.error || json.gatewayError)) ||
-        "Client credentials token request failed"
-    );
+    const error = new Error("Client credentials token request failed");
     error.code = "CLIENT_CREDENTIALS_FAILED";
     error.status = response.status;
     throw error;
@@ -260,10 +301,7 @@ async function refreshPlayerToken() {
 
     if (!response.ok || !json || !json.access_token) {
       markRevoked("Access revoked or token refresh failed");
-      const error = new Error(
-        (json && (json.error_description || json.error || json.gatewayError)) ||
-          "Token refresh failed"
-      );
+      const error = new Error("Access revoked or token refresh failed");
       error.code = "REVOKED";
       error.status = response.status;
       throw error;
@@ -353,4 +391,12 @@ module.exports = {
   getPlayerAccessToken,
   refreshPlayerToken,
   msfFetch,
+  prunePendingLogins,
+  rememberPendingLogin,
+  consumePendingLogin,
+  pendingLoginCount: () => pendingLogins.size,
+  getLogoutCsrfToken,
+  isValidLogoutCsrf,
+  PENDING_LOGIN_TTL_MS,
+  MAX_PENDING_LOGINS,
 };

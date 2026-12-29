@@ -28,6 +28,8 @@ Do not commit `.env` or `.data/`.
 npm start
 ```
 
+The server listens on `127.0.0.1` and `::1`, port `8787`.
+
 Open [http://localhost:8787](http://localhost:8787) and click **Connect**. That sends Scopely to the official authorization endpoint with `redirect_uri=http://localhost:8787/auth/callback`.
 
 - **Not configured** — `.env` is missing or incomplete

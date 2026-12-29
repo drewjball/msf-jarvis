@@ -296,4 +296,6 @@ module.exports = {
   getRoster,
   readCache,
   fetchAllPages,
+  isoSummary,
+  isoMatrixLabel,
 };
